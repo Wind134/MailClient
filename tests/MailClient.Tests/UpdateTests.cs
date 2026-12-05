@@ -393,12 +393,13 @@ public sealed class UpdateDownloaderTests : IDisposable
     }
 
     [Fact]
-    public async Task Release_without_a_sums_file_downloads_unverified()
+    public async Task Release_without_a_sums_file_is_refused_before_downloading()
     {
         var handler = Server(string.Empty);
-        var result = await new UpdateDownloader(new HttpClient(handler)).DownloadInstallerAsync(Release(withSums: false), _dir, null, CancellationToken.None);
-        Assert.False(result.Verified);
-        Assert.Equal(PayloadHash, result.Sha256);
+        var ex = await Assert.ThrowsAsync<UpdateException>(() =>
+            new UpdateDownloader(new HttpClient(handler)).DownloadInstallerAsync(Release(withSums: false), _dir, null, CancellationToken.None));
+        Assert.Equal(UpdateErrorKind.ChecksumUnavailable, ex.Kind);
+        Assert.Empty(handler.Requests);
     }
 
     [Fact]

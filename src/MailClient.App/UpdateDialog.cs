@@ -204,8 +204,7 @@ internal sealed class UpdateDialog
             _state = State.Launching;
             _bar.IsIndeterminate = true;
             _progressTitle.Text = "准备安装";
-            _progressText.Text = (downloaded.Verified ? "已下载，SHA256 校验通过。" : "已下载（这个发布没有校验和文件，未校验）。")
-                + "正在启动安装程序，「邮件」会自动关闭并在更新后重新打开…";
+            _progressText.Text = "已下载，SHA256 校验通过。正在启动安装程序，「邮件」会自动关闭并在更新后重新打开…";
             _dialog.PrimaryButtonText = "正在安装…";
             _dialog.CloseButtonText = string.Empty;
 

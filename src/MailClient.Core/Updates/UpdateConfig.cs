@@ -38,13 +38,17 @@ public static class UpdateConfig
     public static string UserAgent(Version current)
         => $"MailClient/{current} (+https://github.com/{Repository})";
 
-    /// <summary>当前生效的调试源（环境变量），没设置返回 null。</summary>
+    /// <summary>当前生效的调试源（环境变量），仅 Debug 构建启用，Release 恒返回 null。</summary>
     public static string? FeedOverride
     {
         get
         {
+#if DEBUG
             var v = Environment.GetEnvironmentVariable(FeedEnvironmentVariable);
             return string.IsNullOrWhiteSpace(v) ? null : v.Trim();
+#else
+            return null;
+#endif
         }
     }
 
