@@ -635,6 +635,31 @@ public class CredentialAndSettingsStoreTests
     }
 
     [Fact]
+    public async Task Dpapi_store_quarantines_corrupt_file_before_rebuilding()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var dir = new TempDir();
+        var path = Path.Combine(dir.Path, "credentials.dat");
+        const string corruptPayload = "{ invalid json payload";
+        await File.WriteAllTextAsync(path, corruptPayload);
+
+        var store = new DpapiCredentialStore(path);
+        Assert.Null(await store.GetSecretAsync("k1"));
+
+        var backups = Directory.GetFiles(dir.Path, "credentials.dat.corrupt-*");
+        var backup = Assert.Single(backups);
+        Assert.Equal(corruptPayload, await File.ReadAllTextAsync(backup));
+
+        await store.SaveSecretAsync("k1", "recovered-secret");
+        Assert.Equal("recovered-secret", await new DpapiCredentialStore(path).GetSecretAsync("k1"));
+        Assert.Equal(corruptPayload, await File.ReadAllTextAsync(backup));
+    }
+
+    [Fact]
     public async Task Connection_store_round_trips_settings_and_password_and_deletes_all()
     {
         var mem = new InMemoryCredentialStore();

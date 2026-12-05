@@ -124,12 +124,37 @@ public sealed class DpapiCredentialStore : ICredentialStore
             }
             catch (JsonException)
             {
-                // 文件损坏：当作空库（旧文件留在原处，下次保存时被覆盖）。
+                // 文件损坏：改名隔离原文件后再重建空库，防止下次保存直接覆盖。
+                QuarantineCorruptFile(_path);
             }
         }
 
         _cache = map;
         return map;
+    }
+
+    private static void QuarantineCorruptFile(string path)
+    {
+        try
+        {
+            if (!File.Exists(path))
+            {
+                return;
+            }
+
+            var stamp = DateTimeOffset.UtcNow.ToString("yyyyMMddTHHmmssfffZ");
+            var backup = $"{path}.corrupt-{stamp}";
+            if (File.Exists(backup))
+            {
+                backup = $"{path}.corrupt-{stamp}-{Guid.NewGuid():N}";
+            }
+
+            File.Move(path, backup);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // 隔离失败不阻塞启动
+        }
     }
 
     private async Task PersistAsync(Dictionary<string, string> map, CancellationToken ct)

@@ -53,21 +53,18 @@ public sealed class UpdateDownloader
             throw new UpdateException(UpdateErrorKind.UntrustedUrl, "安装包的下载地址不是 GitHub 的 https 地址，已拒绝。");
         }
 
-        // 1) 校验和：发布里有 SHA256SUMS.txt 就必须有这个安装包的条目
-        string? expected = null;
-        var sums = UpdateAssets.SelectChecksums(release);
-        if (sums is not null)
+        // 1) 校验和：必须存在 SHA256SUMS.txt 且包含当前安装包的条目
+        var sums = UpdateAssets.SelectChecksums(release)
+            ?? throw new UpdateException(UpdateErrorKind.ChecksumUnavailable, "这个发布缺少 SHA256SUMS.txt 校验文件，已拒绝下载和安装。");
+        if (!UpdateConfig.IsTrustedDownloadUrl(sums.DownloadUrl, _allowLoopbackHttp))
         {
-            if (!UpdateConfig.IsTrustedDownloadUrl(sums.DownloadUrl, _allowLoopbackHttp))
-            {
-                throw new UpdateException(UpdateErrorKind.UntrustedUrl, "校验和文件的下载地址不可信，已拒绝。");
-            }
+            throw new UpdateException(UpdateErrorKind.UntrustedUrl, "校验和文件的下载地址不可信，已拒绝。");
+        }
 
-            var text = await GetSmallTextAsync(sums.DownloadUrl, ct).ConfigureAwait(false);
-            if (!Sha256Sums.Parse(text).TryGetValue(installer.Name, out expected))
-            {
-                throw new UpdateException(UpdateErrorKind.ChecksumMissingEntry, $"SHA256SUMS.txt 里没有 {installer.Name} 的校验值，已拒绝。");
-            }
+        var text = await GetSmallTextAsync(sums.DownloadUrl, ct).ConfigureAwait(false);
+        if (!Sha256Sums.Parse(text).TryGetValue(installer.Name, out var expected))
+        {
+            throw new UpdateException(UpdateErrorKind.ChecksumMissingEntry, $"SHA256SUMS.txt 里没有 {installer.Name} 的校验值，已拒绝。");
         }
 
         // 2) 下载到 .part，边下边算哈希
@@ -133,7 +130,7 @@ public sealed class UpdateDownloader
         }
 
         // 3) 校验
-        if (expected is not null && !Sha256Sums.Matches(expected, actual))
+        if (!Sha256Sums.Matches(expected, actual))
         {
             TryDelete(partPath);
             throw new UpdateException(UpdateErrorKind.ChecksumMismatch, "安装包的 SHA256 与发布的校验值不一致，已删除并拒绝安装。");
@@ -141,7 +138,7 @@ public sealed class UpdateDownloader
 
         TryDelete(finalPath);
         File.Move(partPath, finalPath);
-        return new DownloadedUpdate(finalPath, actual, Verified: expected is not null);
+        return new DownloadedUpdate(finalPath, actual, Verified: true);
     }
 
     private async Task<string> GetSmallTextAsync(string url, CancellationToken ct)
